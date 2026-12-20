@@ -1,6 +1,7 @@
 const TARGET_URL = process.env.TARGET_URL || "https://openlens-osint.onrender.com/api/health";
-const PING_INTERVAL_MS = 10 * 60 * 1000; // ogni 10 minuti
-const START_LABEL = "12:11";
+const PING_INTERVAL_MS = 5 * 60 * 1000; // ogni 5 minuti nella fascia attiva
+const REQUEST_TIMEOUT_MS = 60 * 1000; // 60s per assorbire il cold start di Render
+const START_LABEL = "13:58";
 const TIME_ZONE = "Europe/Rome";
 
 let pingCountToday = 0;
@@ -48,20 +49,29 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function sendPing() {
   pingCountToday += 1;
   const stamp = new Date().toISOString();
+  const startedAt = Date.now();
+
   try {
     const res = await fetch(TARGET_URL, {
       cache: "no-store",
-      headers: { "User-Agent": "OpenLens-KeepAlive/1.2" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: { "User-Agent": "OpenLens-KeepAlive/1.3" },
     });
-    console.log(`[${stamp}] (start ${START_LABEL}) Ping #${pingCountToday} -> HTTP ${res.status}`);
+    const elapsedMs = Date.now() - startedAt;
+    console.log(
+      `[${stamp}] (start ${START_LABEL}) Ping #${pingCountToday} -> HTTP ${res.status} (${elapsedMs} ms)`
+    );
   } catch (err) {
-    console.error(`[${stamp}] (start ${START_LABEL}) Ping #${pingCountToday} errore: ${err.message}`);
+    const elapsedMs = Date.now() - startedAt;
+    console.error(
+      `[${stamp}] (start ${START_LABEL}) Ping #${pingCountToday} errore dopo ${elapsedMs} ms: ${err.message}`
+    );
   }
 }
 
 async function runLoop() {
   console.log(
-    `[${new Date().toISOString()}] Avvio programmato alle ${START_LABEL} (${TIME_ZONE}) verso ${TARGET_URL}`
+    `[${new Date().toISOString()}] Avvio keep-alive (riferimento ${START_LABEL}, ${TIME_ZONE}) verso ${TARGET_URL}`
   );
 
   while (true) {
