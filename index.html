@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenLens Keep-Alive (09:00 - 21:00)</title>
+  <style>
+    body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: #090d16;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 2rem;
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    button {
+      background: #06b6d4;
+      color: #090d16;
+      border: 0;
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ok { color: #34d399; }
+    .skip { color: #fbbf24; }
+    .err { color: #fb7185; }
+    #log {
+      margin-top: 1rem;
+      background: #060911;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 1rem;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>OpenLens OSINT — Keep-Alive</h1>
+    <p>Target: <code id="target-label">https://openlens-osint.onrender.com/api/health</code></p>
+    <p>Fascia attiva: <strong>09:00 – 21:00</strong> (ogni 10 minuti)</p>
+    <button id="ping-now" type="button">Pinga ora</button>
+    <div id="log"></div>
+  </div>
+
+  <script>
+    const TARGET_URL = "https://openlens-osint.onrender.com/api/health";
+    const INTERVAL_MS = 10 * 60 * 1000;
+    const logEl = document.getElementById("log");
+
+    function addEntry(text, cls = "") {
+      const ts = new Date().toLocaleTimeString("it-IT");
+      const row = document.createElement("div");
+      if (cls) row.className = cls;
+      row.textContent = `[${ts}] ${text}`;
+      logEl.prepend(row);
+    }
+
+    function isInWindowRome() {
+      const hourStr = new Intl.DateTimeFormat("it-IT", {
+        timeZone: "Europe/Rome",
+        hour: "2-digit",
+        hour12: false
+      }).format(new Date());
+      const hour = parseInt(hourStr, 10);
+      return hour >= 9 && hour < 21;
+    }
+
+    async function ping(force = false) {
+      if (!force && !isInWindowRome()) {
+        addEntry("Fuori fascia 09:00–21:00 (Europe/Rome): ping saltato.", "skip");
+        return;
+      }
+      try {
+        const resp = await fetch(TARGET_URL, { cache: "no-store" });
+        addEntry(`GET /api/health -> HTTP ${resp.status}`, resp.ok ? "ok" : "err");
+      } catch (err) {
+        addEntry(`Errore: ${err.message}`, "err");
+      }
+    }
+
+    document.getElementById("ping-now").addEventListener("click", () => ping(true));
+    ping(false);
+    setInterval(() => ping(false), INTERVAL_MS);
+  </script>
+</body>
+</html>
